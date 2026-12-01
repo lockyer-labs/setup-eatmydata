@@ -1,0 +1,56 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - run: actionlint
+      - run: shellcheck setup.sh .github/bench/run.sh .github/test/check.sh
+
+  scope:
+    name: ${{ matrix.os }} / ${{ matrix.scope }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+        scope: [env, system, none]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: eatmydata
+        uses: ./
+        with:
+          scope: ${{ matrix.scope }}
+      - run: .github/test/check.sh
+        env:
+          SCOPE: ${{ matrix.scope }}
+          LIBRARY: ${{ steps.eatmydata.outputs.library }}
+
+  # Runs as root with no sudo and no apt package lists, which forces the apt-get update fallback.
+  container:
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: eatmydata
+        uses: ./
+      - run: .github/test/check.sh
+        env:
+          SCOPE: env
+          LIBRARY: ${{ steps.eatmydata.outputs.library }}

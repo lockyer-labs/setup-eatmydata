@@ -1,0 +1,32 @@
+name: Setup eatmydata
+description: Install eatmydata and turn fsync() into a no-op for the rest of the job
+author: Daniel Lockyer
+branding:
+  icon: zap
+  color: yellow
+
+inputs:
+  scope:
+    description: >-
+      Where to enable eatmydata.
+      `env` preloads it via LD_PRELOAD for every later step in the job, except
+      processes started through sudo.
+      `system` adds it to /etc/ld.so.preload so every new process on the machine
+      uses it, including sudo and apt-get.
+      `none` only installs it, so you can prefix commands with `eatmydata` yourself.
+    required: false
+    default: env
+
+outputs:
+  library:
+    description: Absolute path to libeatmydata.so
+    value: ${{ steps.setup.outputs.library }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        INPUT_SCOPE: ${{ inputs.scope }}
+      run: bash "$GITHUB_ACTION_PATH/setup.sh"

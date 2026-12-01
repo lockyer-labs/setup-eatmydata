@@ -1,0 +1,68 @@
+name: Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Timed runs per benchmark
+        default: "5"
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: ${{ matrix.os }} / ${{ matrix.mode }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        mode: ["off", env, system]
+    env:
+      BENCH_OS: ${{ matrix.os }}
+      BENCH_MODE: ${{ matrix.mode }}
+      BENCH_RUNS: ${{ inputs.runs || '5' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+
+      - name: Prepare workloads
+        run: .github/bench/run.sh prepare
+
+      - name: Enable eatmydata
+        if: matrix.mode != 'off'
+        uses: ./
+        with:
+          scope: ${{ matrix.mode }}
+
+      - name: Run benchmarks
+        run: .github/bench/run.sh run "$RUNNER_TEMP/bench-results"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-${{ matrix.os }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/bench-results/
+
+  report:
+    needs: bench
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-*
+          path: results
+
+      - name: Summarise
+        run: python3 .github/bench/report.py results | tee -a "$GITHUB_STEP_SUMMARY"
