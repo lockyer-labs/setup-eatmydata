@@ -1,7 +1,7 @@
 """Combine hyperfine results from every benchmark job into Markdown tables.
 
-Usage: report.py <results-dir>, where each subdirectory holds one job's meta.json
-plus one hyperfine 2.x JSON export per benchmark.
+Usage: report.py <results-dir>. Every directory under it that contains a meta.json
+(naming the OS and eatmydata mode) also holds one hyperfine 2.x JSON export per benchmark.
 """
 
 import json
@@ -14,7 +14,7 @@ MODES = ["off", "env", "system"]
 def load(root: Path) -> dict[str, dict[str, dict[str, dict]]]:
     """Returns {os: {benchmark name: {mode: wall-clock summary}}}."""
     table: dict[str, dict[str, dict[str, dict]]] = {}
-    for meta_path in sorted(root.glob("*/meta.json")):
+    for meta_path in sorted(root.rglob("meta.json")):
         meta = json.loads(meta_path.read_text())
         for result_path in sorted(meta_path.parent.glob("*.json")):
             if result_path == meta_path:

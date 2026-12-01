@@ -14,17 +14,16 @@ permissions:
   contents: read
 
 jobs:
+  # Every mode runs on the same VM, because disk speed varies a lot between runner VMs.
   bench:
-    name: ${{ matrix.os }} / ${{ matrix.mode }}
+    name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
-        mode: ["off", env, system]
     env:
       BENCH_OS: ${{ matrix.os }}
-      BENCH_MODE: ${{ matrix.mode }}
       BENCH_RUNS: ${{ inputs.runs || '5' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,18 +35,37 @@ jobs:
       - name: Prepare workloads
         run: .github/bench/run.sh prepare
 
-      - name: Enable eatmydata
-        if: matrix.mode != 'off'
+      - name: Benchmark without eatmydata
+        run: .github/bench/run.sh run "$RUNNER_TEMP/bench-results/off"
+        env:
+          BENCH_MODE: "off"
+
+      - name: Enable eatmydata (scope=env)
         uses: ./
         with:
-          scope: ${{ matrix.mode }}
+          scope: env
 
-      - name: Run benchmarks
-        run: .github/bench/run.sh run "$RUNNER_TEMP/bench-results"
+      - name: Benchmark with scope=env
+        run: .github/bench/run.sh run "$RUNNER_TEMP/bench-results/env"
+        env:
+          BENCH_MODE: env
+
+      - name: Clear LD_PRELOAD
+        run: echo "LD_PRELOAD=" >>"$GITHUB_ENV"
+
+      - name: Enable eatmydata (scope=system)
+        uses: ./
+        with:
+          scope: system
+
+      - name: Benchmark with scope=system
+        run: .github/bench/run.sh run "$RUNNER_TEMP/bench-results/system"
+        env:
+          BENCH_MODE: system
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bench-${{ matrix.os }}-${{ matrix.mode }}
+          name: bench-${{ matrix.os }}
           path: ${{ runner.temp }}/bench-results/
 
   report:
