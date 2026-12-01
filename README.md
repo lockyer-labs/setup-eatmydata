@@ -11,7 +11,7 @@ CI runners are thrown away after the job, so durability buys nothing there.
 
 ```yaml
 steps:
-  - uses: daniellockyer/setup-eatmydata@main
+  - uses: lockyer-labs/setup-eatmydata@main
   - run: npm test
 ```
 
@@ -49,7 +49,7 @@ run summary. Run it manually from the Actions tab to choose the number of timed 
 
 All three modes run one after another on the same runner VM, because disk speed varies a lot
 between VMs. Each number is the mean wall-clock time of 5 runs after 1 warmup run.
-These are from [this run](https://github.com/daniellockyer/setup-eatmydata/actions/runs/46606902394)
+These are from [this run](https://github.com/lockyer-labs/setup-eatmydata/actions/runs/46606902394)
 on GitHub-hosted runners, in December 2026.
 
 ### `ubuntu-24.04` (x64)
