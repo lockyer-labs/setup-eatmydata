@@ -1,0 +1,23 @@
+{
+  "name": "npm-bench",
+  "private": true,
+  "devDependencies": {
+    "@angular/cli": "*",
+    "@babel/core": "*",
+    "@babel/preset-env": "*",
+    "@storybook/react": "*",
+    "eslint": "*",
+    "jest": "*",
+    "next": "*",
+    "react": "*",
+    "react-dom": "*",
+    "typescript": "*",
+    "webpack": "*",
+    "webpack-cli": "*",
+    "webpack-dev-server": "*",
+    "vite": "*",
+    "@nestjs/cli": "*",
+    "@vue/cli-service": "*",
+    "sass": "*"
+  }
+}

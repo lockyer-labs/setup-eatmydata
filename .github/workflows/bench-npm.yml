@@ -1,0 +1,50 @@
+name: Benchmark npm ci
+
+on:
+  push:
+    branches: [bench/npm-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      npm_config_cache: ${{ github.workspace }}/../npm-cache
+    defaults:
+      run:
+        working-directory: .github/bench/npm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+
+      - run: node --version && npm --version && sudo apt-get install -y -qq strace
+
+      - name: Cold cache without eatmydata
+        run: hyperfine --style basic --runs 3 --prepare "rm -rf node_modules $npm_config_cache" -n cold-off 'npm ci'
+
+      - name: Warm cache without eatmydata
+        run: hyperfine --style basic --runs 5 --warmup 1 --prepare 'rm -rf node_modules' -n warm-off 'npm ci'
+
+      - name: Count fsync calls
+        run: |
+          rm -rf node_modules
+          strace -f -c -e trace=fsync,fdatasync,sync,syncfs,sync_file_range -o /tmp/strace.txt npm ci >/dev/null
+          echo "fsync-family calls during npm ci:"; cat /tmp/strace.txt
+
+      - uses: ./
+
+      - name: Cold cache with eatmydata
+        run: hyperfine --style basic --runs 3 --prepare "rm -rf node_modules $npm_config_cache" -n cold-env 'npm ci'
+
+      - name: Warm cache with eatmydata
+        run: hyperfine --style basic --runs 5 --warmup 1 --prepare 'rm -rf node_modules' -n warm-env 'npm ci'
