@@ -2,14 +2,12 @@
 # Usage: run.sh prepare
 #        run.sh run <output-dir>
 #
-# `prepare` does all network access up front so `run` only measures local work.
+# `prepare` does one-off setup so `run` only measures the workloads.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="${RUNNER_TEMP:-/tmp}/eatmydata-bench"
 runs="${BENCH_RUNS:-5}"
-apt_packages=(texlive-latex-base)
-apt_get=(sudo env DEBIAN_FRONTEND=noninteractive apt-get -y -qq -o Dpkg::Use-Pty=0)
 mysqld=/usr/sbin/mysqld
 mysql=(mysql --no-defaults --socket="$work/mysql.sock" --user=root)
 
@@ -21,10 +19,6 @@ pg_bin() {
 
 prepare() {
   mkdir -p "$work"
-
-  sudo apt-get update -qq
-  "${apt_get[@]}" install --download-only "${apt_packages[@]}"
-  "${apt_get[@]}" purge --autoremove "${apt_packages[@]}"
 
   for i in $(seq 200); do
     echo "CREATE TABLE t$i (id bigserial PRIMARY KEY, name text NOT NULL, created_at timestamptz DEFAULT now());"
@@ -46,7 +40,7 @@ prepare() {
 
 bench() {
   local out=$1 id=$2 name=$3 prepare=$4 command=$5
-  if ! hyperfine --style basic --runs "$runs" --warmup 1 \
+  if ! hyperfine --style basic --shell default --runs "$runs" --warmup 1 \
     --command-name "$name" --prepare "$prepare" \
     --export-json "$out/$id.json" "$command"; then
     echo "::warning::Benchmark '$name' failed"
@@ -111,9 +105,9 @@ run() {
     start_postgres "$pgbin"
     "$pgbin/pgbench" --initialize --quiet postgres
 
-    bench "$out" pgbench "postgres: pgbench, 1000 transactions" \
+    bench "$out" pgbench "postgres: pgbench, 5000 transactions" \
       "true" \
-      "$pgbin/pgbench --no-vacuum --client 1 --transactions 1000 postgres"
+      "$pgbin/pgbench --no-vacuum --client 1 --transactions 5000 postgres"
 
     bench "$out" createdb "postgres: create and drop 20 databases" \
       "true" \
@@ -133,11 +127,6 @@ run() {
       "${mysql[*]} bench <$work/inserts.sql"
     stop_mysql
   fi
-
-  # Hosted runner images pass --force-unsafe-io to dpkg; undo that to see what other machines get.
-  bench "$out" apt-install "sudo apt-get install ${apt_packages[*]} (dpkg fsync on)" \
-    "${apt_get[*]} purge --autoremove ${apt_packages[*]}" \
-    "${apt_get[*]} -o Dpkg::Options::=--no-force-unsafe-io install --no-download ${apt_packages[*]}"
 }
 
 case "${1:-}" in
