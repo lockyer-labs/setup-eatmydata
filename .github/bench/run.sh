@@ -98,10 +98,6 @@ run() {
 
   pgbin="$(pg_bin || true)"
   if [[ -n $pgbin ]]; then
-    bench "$out" initdb "postgres initdb" \
-      "rm -rf $work/pgdata" \
-      "$pgbin/initdb --pgdata $work/pgdata --auth trust --username bench"
-
     start_postgres "$pgbin"
     "$pgbin/pgbench" --initialize --quiet postgres
 

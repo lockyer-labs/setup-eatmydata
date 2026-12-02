@@ -49,34 +49,39 @@ run summary. Run it manually from the Actions tab to choose the number of timed 
 
 All three modes run one after another on the same runner VM, because disk speed varies a lot
 between VMs. Each number is the mean wall-clock time of 5 runs after 1 warmup run.
-These are from [this run](https://github.com/lockyer-labs/setup-eatmydata/actions/runs/46606902394)
+These are from [this run](https://github.com/lockyer-labs/setup-eatmydata/actions/runs/46786987237)
 on GitHub-hosted runners, in December 2026.
 
 ### `ubuntu-24.04` (x64)
 
 | Workload | Off | `scope: env` | `scope: system` |
 | --- | ---: | ---: | ---: |
-| SQLite: 1000 autocommit inserts | 1.05 s | 0.09 s (11.9×) | 0.09 s (11.7×) |
-| Write 1000 small files with fsync | 0.76 s | 0.05 s (15.0×) | 0.05 s (14.0×) |
-| Postgres `initdb` | 0.56 s | 0.39 s (1.4×) | 0.41 s (1.3×) |
-| `git clone` curl/curl from a local mirror | 9.25 s | 8.46 s (1.1×) | 8.64 s (1.1×) |
-| `npm ci` from a warm cache | 1.81 s | 1.79 s (1.0×) | 1.79 s (1.0×) |
-| `sudo apt-get install texlive-latex-base` | 20.75 s | 20.62 s (1.0×) | 20.48 s (1.0×) |
+| SQLite: 1000 autocommit inserts | 0.29 s | 0.04 s (7.6×) | 0.04 s (7.5×) |
+| Write 1000 small files with fsync | 0.20 s | 0.03 s (6.7×) | 0.03 s (6.6×) |
+| MySQL: 1000 autocommit inserts | 0.31 s | 0.10 s (3.2×) | 0.10 s (3.1×) |
+| Postgres: 200 `CREATE TABLE` + `CREATE INDEX` migrations | 0.30 s | 0.15 s (2.0×) | 0.16 s (1.9×) |
+| Postgres: `pgbench`, 5000 transactions | 1.33 s | 0.92 s (1.4×) | 1.10 s (1.2×) |
+| Postgres: create and drop 20 databases | 0.46 s | 0.39 s (1.2×) | 0.39 s (1.2×) |
 
 ### `ubuntu-24.04-arm`
 
 | Workload | Off | `scope: env` | `scope: system` |
 | --- | ---: | ---: | ---: |
-| SQLite: 1000 autocommit inserts | 1.60 s | 0.06 s (25.7×) | 0.06 s (25.9×) |
-| Write 1000 small files with fsync | 0.67 s | 0.04 s (16.2×) | 0.04 s (16.2×) |
-| Postgres `initdb` | 0.52 s | 0.42 s (1.2×) | 0.41 s (1.3×) |
-| `git clone` curl/curl from a local mirror | 9.77 s | 9.16 s (1.1×) | 9.09 s (1.1×) |
-| `npm ci` from a warm cache | 2.11 s | 2.15 s (1.0×) | 2.10 s (1.0×) |
-| `sudo apt-get install texlive-latex-base` | 31.22 s | 31.13 s (1.0×) | 30.42 s (1.0×) |
+| SQLite: 1000 autocommit inserts | 0.57 s | 0.06 s (9.6×) | 0.06 s (9.7×) |
+| Write 1000 small files with fsync | 0.31 s | 0.04 s (8.2×) | 0.04 s (8.1×) |
+| MySQL: 1000 autocommit inserts | 0.54 s | 0.19 s (2.9×) | 0.18 s (2.9×) |
+| Postgres: 200 `CREATE TABLE` + `CREATE INDEX` migrations | 0.50 s | 0.27 s (1.9×) | 0.27 s (1.9×) |
+| Postgres: `pgbench`, 5000 transactions | 2.34 s | 1.70 s (1.4×) | 1.71 s (1.4×) |
+| Postgres: create and drop 20 databases | 0.99 s | 0.54 s (1.8×) | 0.55 s (1.8×) |
 
-The gains are large for workloads that fsync after every small write, like databases running in
-tests, and small for everything else. `apt-get` gets nothing on hosted runners, because the runner
-images already configure dpkg with `--force-unsafe-io`, which skips the same fsync calls.
+Postgres and MySQL are started by a step after the action runs, the way a test suite would start
+them, not as `services:` containers, which do not pick up eatmydata.
+
+The gains are largest for workloads that fsync after every small write, like databases running in
+tests. Workloads that rarely fsync, such as `npm ci` and `git clone`, showed no gain and are not
+benchmarked. Neither is `apt-get`: hosted runner images already configure dpkg with
+`--force-unsafe-io`, which skips the same fsync calls, and package installs are dominated by
+decompression and maintainer scripts anyway.
 
 ## Development
 
