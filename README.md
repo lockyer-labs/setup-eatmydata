@@ -12,7 +12,7 @@ CI runners are thrown away after the job, so durability buys nothing there.
 ```yaml
 steps:
   - uses: lockyer-labs/setup-eatmydata@main
-  - run: npm test
+  ...
 ```
 
 ### Inputs
