@@ -90,3 +90,7 @@ mise install
 actionlint
 shellcheck setup.sh .github/bench/run.sh .github/test/check.sh
 ```
+
+## License
+
+[MIT](LICENSE)
